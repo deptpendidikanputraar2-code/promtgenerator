@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">PromptForge</string>
+    <string name="app_tagline">AI Studio APK &amp; PWA Architect</string>
+    <string name="auth_title">Bangun Prompt APK &amp; PWA Siap AI</string>
+    <string name="auth_subtitle">Rancang arsitektur Gemini AI, Claude, REST API, mode online-offline, dan sinkronisasi Firebase real-time dalam satu studio.</string>
+    <string name="auth_sign_in_google">Masuk dengan Google</string>
+    <string name="auth_signing_in">Menghubungkan akun Google…</string>
+    <string name="nav_studio">Studio</string>
+    <string name="nav_vault">Vault</string>
+    <string name="nav_api_lab">API Lab</string>
+    <string name="nav_firebase">Firebase</string>
+    <string name="action_generate_ai">Generate &amp; Optimasi Gemini AI</string>
+    <string name="action_save_vault">Simpan ke Vault</string>
+    <string name="action_copy_prompt">Salin Prompt</string>
+    <string name="action_share_prompt">Bagikan</string>
+    <string name="action_sign_out">Keluar Akun</string>
+    <string name="status_online">Online · Sinkron Real-Time</string>
+    <string name="status_offline_forced">Mode Offline Aktif (Cache Lokal)</string>
+    <string name="status_network_offline">Jaringan Terputus (Antrean Lokal)</string>
+    <string name="empty_vault_title">Vault Blueprint Masih Kosong</string>
+    <string name="empty_vault_subtitle">Buat prompt APK &amp; PWA pertama Anda di Studio, lalu simpan untuk sinkronisasi otomatis ke Firestore.</string>
+    <string name="empty_vault_cta">Buka Prompt Studio</string>
+    <string name="notification_channel_name">PromptForge Sync &amp; Push</string>
+    <string name="notification_channel_desc">Notifikasi sinkronisasi modul, REST API, dan pratinjau Firebase Push Notification.</string>
+</resources>

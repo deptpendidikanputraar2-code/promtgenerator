@@ -1,0 +1,158 @@
+{
+  "entities": {
+    "PromptBlueprint": {
+      "title": "PromptBlueprint",
+      "description": "An AI Studio prompt blueprint for APK and PWA applications with backend, database, online/offline sync, REST API, and Firebase specifications.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID from Firebase Auth."
+        },
+        "title": {
+          "type": "string",
+          "description": "Project or blueprint title (1-120 characters)."
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["APK", "PWA", "HYBRID"],
+          "description": "Target application delivery platform."
+        },
+        "aiEngine": {
+          "type": "string",
+          "enum": ["GEMINI", "CLAUDE", "MULTI_LLM"],
+          "description": "Primary target AI engine for prompt syntax optimization."
+        },
+        "databaseOption": {
+          "type": "string",
+          "description": "Selected database and backend stack (1-80 characters)."
+        },
+        "connectivityMode": {
+          "type": "string",
+          "enum": ["HYBRID_SYNC", "ONLINE_ONLY", "OFFLINE_FIRST"],
+          "description": "Online/offline synchronization strategy."
+        },
+        "communicationProtocol": {
+          "type": "string",
+          "description": "APK-to-backend communication and REST API strategy (1-80 characters)."
+        },
+        "firebaseFeatures": {
+          "type": "array",
+          "description": "Bounded list (max 10) of selected Firebase integration capabilities."
+        },
+        "automationTags": {
+          "type": "array",
+          "description": "Bounded list (max 10) of NLP and cross-platform task automation capabilities."
+        },
+        "promptLanguage": {
+          "type": "string",
+          "enum": ["ID", "EN", "BILINGUAL"],
+          "description": "Language of the generated AI Studio prompt."
+        },
+        "generatedPrompt": {
+          "type": "string",
+          "description": "Full structured prompt ready for AI Studio, Gemini, Claude, or other LLMs (1-24000 characters)."
+        },
+        "restApiSpec": {
+          "type": "string",
+          "description": "Optional REST API endpoints and JSON synchronization contract (up to 12000 characters)."
+        },
+        "starred": {
+          "type": "boolean",
+          "description": "Whether the user pinned or favorited this prompt blueprint."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() upon creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation and edits."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "platform",
+        "aiEngine",
+        "databaseOption",
+        "connectivityMode",
+        "communicationProtocol",
+        "firebaseFeatures",
+        "automationTags",
+        "promptLanguage",
+        "generatedPrompt",
+        "starred",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ApiSyncLog": {
+      "title": "ApiSyncLog",
+      "description": "Record of a REST API endpoint test or module synchronization check.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID from Firebase Auth."
+        },
+        "method": {
+          "type": "string",
+          "enum": ["GET", "POST", "PUT", "DELETE"],
+          "description": "HTTP verb used for the REST API request."
+        },
+        "endpointUrl": {
+          "type": "string",
+          "description": "Target REST API endpoint URL (1-500 characters)."
+        },
+        "statusCode": {
+          "type": "integer",
+          "description": "HTTP status code returned (0-599)."
+        },
+        "latencyMs": {
+          "type": "integer",
+          "description": "Measured round-trip latency in milliseconds (0-120000)."
+        },
+        "responsePreview": {
+          "type": "string",
+          "description": "Truncated HTTP response payload or error summary (0-4000 characters)."
+        },
+        "succeeded": {
+          "type": "boolean",
+          "description": "Whether the HTTP response succeeded (2xx)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() upon creation."
+        }
+      },
+      "required": [
+        "userId",
+        "method",
+        "endpointUrl",
+        "statusCode",
+        "latencyMs",
+        "responsePreview",
+        "succeeded",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/blueprints/{blueprintId}": {
+      "schema": {
+        "$ref": "#/entities/PromptBlueprint"
+      },
+      "description": "User-owned AI Studio prompt blueprints with real-time cloud sync and offline cache."
+    },
+    "/users/{userId}/apiLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/ApiSyncLog"
+      },
+      "description": "User-owned REST API sync and endpoint probe history."
+    }
+  }
+}

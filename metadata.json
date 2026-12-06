@@ -1,0 +1,6 @@
+{
+  "name": "PromptForge",
+  "description": "AI Studio prompt architect for Android APK and PWA apps with Gemini AI optimization, database and backend options, online/offline sync, REST API specs, and Firebase integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
