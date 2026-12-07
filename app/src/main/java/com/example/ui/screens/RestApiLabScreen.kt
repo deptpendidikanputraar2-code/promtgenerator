@@ -25,7 +25,7 @@ import androidx.compose.material.icons.filled.Api
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -294,7 +294,7 @@ fun RestApiLabScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Text("Mengirim Request REST API…")
                         } else {
-                            Icon(Icons.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Kirim ${restLabState.method.label} Request",
