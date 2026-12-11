@@ -99,15 +99,29 @@ jobs:
           fi
 
       - name: Prepare debug keystore
+        id: debug_key
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          if [ -f debug.keystore.base64 ]; then
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > debug.keystore
+            echo "keystore_source=secret" >> "$GITHUB_OUTPUT"
+          elif [ -f debug.keystore.base64 ]; then
             tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
+            echo "keystore_source=repo" >> "$GITHUB_OUTPUT"
           elif [ ! -f debug.keystore ]; then
             keytool -genkeypair -v -keystore debug.keystore \
               -alias androiddebugkey -storepass android -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
+            echo "keystore_source=generated" >> "$GITHUB_OUTPUT"
+          else
+            echo "keystore_source=existing" >> "$GITHUB_OUTPUT"
           fi
+
+          SHA1=$(keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | awk '/SHA1:/ {print $2; exit}')
+          echo "debug_sha1=${SHA1}" >> "$GITHUB_OUTPUT"
+          echo "Debug APK SHA-1: ${SHA1}"
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
@@ -134,7 +148,7 @@ jobs:
             ./gradlew :app:assembleRelease :app:bundleRelease --no-daemon
             echo "signed_release=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::Release signing secrets (RELEASE_KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD) not fully configured; publishing signed Debug APK to GitHub Releases."
+            echo "::notice::Release signing secrets (RELEASE_KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD) not configured; publishing signed Debug APK to GitHub Releases."
             echo "signed_release=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -182,9 +196,10 @@ jobs:
           make_latest: true
           generate_release_notes: true
           body: |
-            ### Unduh & Instal PromptForge APK
-            - **Rekomendasi (jika tersedia):** Unduh `PromptForge-${{ steps.meta.outputs.release_tag }}-release.apk` untuk pemasangan langsung di perangkat Android.
-            - **Alternatif Debug:** Unduh `PromptForge-${{ steps.meta.outputs.release_tag }}-debug.apk` (sudah bertanda tangan & siap diinstal).
-            - **Play Store Bundle:** `PromptForge-${{ steps.meta.outputs.release_tag }}-release.aab` (tersedia jika GitHub Secrets signing dikonfigurasi).
+            ### Download & Install PromptForge APK
+            - **Recommended (ready for Google Sign-In):** Download `PromptForge-${{ steps.meta.outputs.release_tag }}-debug.apk`
+            - **Firebase Config:** `${{ steps.firebase_cfg.outputs.firebase_mode }}` (must be `live` — set GitHub Secret `GOOGLE_SERVICES_JSON_BASE64`)
+            - **Debug Key Source:** `${{ steps.debug_key.outputs.keystore_source }}`
+            - **Debug APK SHA-1:** `${{ steps.debug_key.outputs.debug_sha1 }}` (registered in Firebase: `5F:53:9A:8B:2A:E8:42:89:C6:2A:CB:6D:C0:5A:21:74:8D:3C:86:AD`)
           files: release-assets/*
           fail_on_unmatched_files: false
