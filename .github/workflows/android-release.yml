@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build-and-release:
-    name: Build, Test & Release Android APK
+    name: Build, Verify & Release Android APK
     runs-on: ubuntu-latest
 
     steps:
@@ -29,15 +29,32 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Determine release version tag
+        id: meta
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v1.0.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "release_tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Release tag: ${TAG}"
+
       - name: Prepare google-services.json
+        id: firebase_cfg
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
-            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '[:space:]' | base64 -d > app/google-services.json
+            echo "firebase_mode=live" >> "$GITHUB_OUTPUT"
             echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON_BASE64 secret."
-          elif [ ! -f app/google-services.json ]; then
-            echo "::warning::app/google-services.json is missing (omitted on GitHub push). Generating CI placeholder so Google Services resources compile. Add GOOGLE_SERVICES_JSON_BASE64 secret for live Firebase Auth/Firestore in GitHub-built APKs."
+          elif [ -f app/google-services.json ]; then
+            echo "firebase_mode=live" >> "$GITHUB_OUTPUT"
+            echo "Using repository app/google-services.json."
+          else
+            echo "firebase_mode=placeholder" >> "$GITHUB_OUTPUT"
+            echo "::warning::app/google-services.json is missing (omitted on GitHub push). Generating CI placeholder so Google Services resources compile. Add GOOGLE_SERVICES_JSON_BASE64 secret for live Firebase Auth/Firestore/Gemini AI in GitHub-built APKs."
             cat <<'EOF' > app/google-services.json
           {
             "project_info": {
@@ -84,7 +101,7 @@ jobs:
       - name: Prepare debug keystore
         run: |
           if [ -f debug.keystore.base64 ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
+            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
           elif [ ! -f debug.keystore ]; then
             keytool -genkeypair -v -keystore debug.keystore \
               -alias androiddebugkey -storepass android -keypass android \
@@ -101,47 +118,73 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew :app:assembleDebug --no-daemon
 
-      - name: Upload Debug APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: PromptForge-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-
       - name: Build Signed Release APK & AAB (if signing secrets configured)
         id: release_build
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'pull_request'
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
-            echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > "${{ github.workspace }}/my-upload-key.jks"
-            export KEYSTORE_PATH="${{ github.workspace }}/my-upload-key.jks"
+            KEYSTORE_FILE="${{ github.workspace }}/my-upload-key.jks"
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_FILE"
+            keytool -list -keystore "$KEYSTORE_FILE" -storepass "$STORE_PASSWORD" -alias upload > /dev/null
+            export KEYSTORE_PATH="$KEYSTORE_FILE"
             ./gradlew :app:assembleRelease :app:bundleRelease --no-daemon
             echo "signed_release=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Release signing secrets not configured; skipping signed release build."
+            echo "::notice::Release signing secrets (RELEASE_KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD) not fully configured; publishing signed Debug APK to GitHub Releases."
             echo "signed_release=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Upload Release artifacts
-        if: steps.release_build.outputs.signed_release == 'true'
+      - name: Stage & verify installable APK assets
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.release_tag }}
+        run: |
+          mkdir -p release-assets
+
+          DEBUG_APK=$(find app/build/outputs/apk/debug -maxdepth 2 -name "*.apk" | head -n 1)
+          if [ -n "$DEBUG_APK" ]; then
+            cp "$DEBUG_APK" "release-assets/PromptForge-${RELEASE_TAG}-debug.apk"
+          fi
+
+          if [ "${{ steps.release_build.outputs.signed_release }}" = "true" ]; then
+            RELEASE_APK=$(find app/build/outputs/apk/release -maxdepth 2 -name "*.apk" | head -n 1)
+            RELEASE_AAB=$(find app/build/outputs/bundle/release -maxdepth 2 -name "*.aab" | head -n 1)
+            [ -n "$RELEASE_APK" ] && cp "$RELEASE_APK" "release-assets/PromptForge-${RELEASE_TAG}-release.apk"
+            [ -n "$RELEASE_AAB" ] && cp "$RELEASE_AAB" "release-assets/PromptForge-${RELEASE_TAG}-release.aab"
+          fi
+
+          APKSIGNER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name "apksigner" 2>/dev/null | sort -V | tail -n 1)
+          for apk in release-assets/*.apk; do
+            echo "Verifying APK signature: $apk"
+            if [ -n "$APKSIGNER" ]; then
+              "$APKSIGNER" verify --print-certs "$apk"
+            fi
+          done
+
+          ls -lh release-assets/
+
+      - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: PromptForge-release-bundle
-          path: |
-            app/build/outputs/apk/release/*.apk
-            app/build/outputs/bundle/release/*.aab
+          name: PromptForge-${{ steps.meta.outputs.release_tag }}
+          path: release-assets/*
+          if-no-files-found: error
 
-      - name: Publish GitHub Release on version tag
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish GitHub Release
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.meta.outputs.release_tag }}
+          name: PromptForge ${{ steps.meta.outputs.release_tag }}
+          make_latest: true
           generate_release_notes: true
-          files: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/release/*.apk
-            app/build/outputs/bundle/release/*.aab
+          body: |
+            ### Unduh & Instal PromptForge APK
+            - **Rekomendasi (jika tersedia):** Unduh `PromptForge-${{ steps.meta.outputs.release_tag }}-release.apk` untuk pemasangan langsung di perangkat Android.
+            - **Alternatif Debug:** Unduh `PromptForge-${{ steps.meta.outputs.release_tag }}-debug.apk` (sudah bertanda tangan & siap diinstal).
+            - **Play Store Bundle:** `PromptForge-${{ steps.meta.outputs.release_tag }}-release.aab` (tersedia jika GitHub Secrets signing dikonfigurasi).
+          files: release-assets/*
           fail_on_unmatched_files: false
